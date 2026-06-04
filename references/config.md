@@ -1,87 +1,68 @@
-# BSCC Server Configuration Reference
+# Cluster Configuration Reference
+
+> Replace all `<YOUR_*>` placeholders below with your own cluster settings before use.
 
 ## SSH Connection
 
 | Field | Value |
 |-------|-------|
-| Alias | `bscc` |
-| Host | `ssh.cn-zhongwei-1-v6.paracloud.com` |
-| Port | 22 |
-| User | `scb0540@BSCC-A6` |
-| Key | `~/.ssh/id_ecdsa` (ECDSA) |
-| Cluster | BSCC ParaCloud (北京超级云计算中心) |
-| Login Node | `ln134.para.bscc` |
-| Home Dir | `/public1/home/scb0540` |
+| Alias | Set in `~/.ssh/config` (e.g., `mycluster`) |
+| Host | `<YOUR_CLUSTER_HOST>` |
+| Port | `<YOUR_PORT>` (typically 22) |
+| User | `<YOUR_USERNAME>` |
+| Key | `<YOUR_SSH_KEY_PATH>` |
+| Cluster | Your HPC cluster name |
 
 ## SLURM Default Parameters
 
 | Parameter | Value |
 |-----------|-------|
-| Partition | `amd_256` |
+| Partition | `<YOUR_PARTITION>` |
 | Nodes | 1 |
 | Cores | 64 |
 | Job name prefix | `sub_ase.` |
 
 ## Conda Environments
 
-Two environments, same set of packages:
-- **`dpgen`** — for DP-GEN joint calculations (2023-04-04 created, Python 3.10.10)
-- **`ase_vasp`** — for standalone VASP calculations (2026-06-04 cloned from `dpgen`)
-
-All dependency versions are identical across both environments:
-
-| Package | Version |
-|---------|---------|
-| Python | 3.10.10 |
-| ASE | 3.22.1 |
-| numpy | 1.24.2 |
-| scipy | 1.10.1 |
-| pymatgen | 2023.3.23 |
-| pandas | 2.0.0 |
-| matplotlib | 3.7.1 |
-| ase_vasp | 1.0.0 |
-
-### Environment Creation (Important)
-
-**Cluster network constraints**:
+**Cluster network constraints** (may vary by cluster):
 - OS: CentOS 7, GLIBC 2.17
-- Only conda `defaults` channel (repo.anaconda.com) is reachable via HTTP proxy
-- conda-forge is **blocked** by proxy — do NOT use
-- PyPI bandwidth is ~11 kB/s (too slow for large packages)
-- Domestic mirrors (TUNA/Aliyun/USTC) unreachable (DNS blocked)
+- Only conda `defaults` channel may be reachable
+- conda-forge may be blocked by proxy
+- PyPI bandwidth may be limited
+- Domestic mirrors may be unreachable
 
-**Creating a new env**: Due to network constraints and GLIBC 2.17 requirement, `conda create --clone <existing_env>` is the only viable approach. New conda environments may fetch packages that require GLIBC 2.25+ and fail.
+**Creating a new env**: Due to network constraints and GLIBC version requirements, `conda create --clone <existing_env>` may be the only viable approach.
 
 ### Activation in Submission Scripts
 
 ```bash
-source /public1/soft/modules/module.sh
-source /public1/soft/other/module.sh
-source activate ase_vasp
-module load vasp/5.4.4-intel17-aocl-opt-sol-nbo-vtst
-export VASP_PP_PATH="/public1/home/scb0540/bin"
+source <YOUR_MODULES_PATH>/module.sh
+source <YOUR_MODULES_PATH>/other/module.sh
+source activate <YOUR_CONDA_ENV>
+module load <YOUR_VASP_MODULE>
+export VASP_PP_PATH="<YOUR_VASP_PP_PATH>"
 ```
 
 ## Key File Paths
 
 | File | Path |
 |------|------|
-| Submission script (std) | `/public1/home/scb0540/script/ase/sub_ase_std.sh` |
-| Submission script (gam) | `/public1/home/scb0540/script/ase/sub_ase_gam.sh` |
-| Python runner template | `/public1/home/scb0540/script/ase/ase_gopt.py` |
-| ase_vasp package | Installed in dpgen conda env. Import as `from ase_vasp import VaspCalc` |
+| Submission script (std) | `<YOUR_SCRIPT_DIR>/sub_ase_std.sh` |
+| Submission script (gam) | `<YOUR_SCRIPT_DIR>/sub_ase_gam.sh` |
+| Python runner template | `<YOUR_SCRIPT_DIR>/ase_gopt.py` |
+| ase_vasp package | Installed in conda env. Import as `from ase_vasp import VaspCalc` |
 | VASP binary (std) | `vasp_std` (loaded via module) |
 | VASP binary (gam) | `vasp_gam` (loaded via module) |
-| Pseudopotentials | `/public1/home/scb0540/bin/` |
+| Pseudopotentials | `<YOUR_VASP_PP_PATH>/` |
 
 ## SLURM Quick Reference
 
 ```bash
-squeue -u scb0540          # Check all jobs
-squeue -j <JOBID>          # Check specific job
-sbatch <script>            # Submit job
-scancel <JOBID>            # Cancel job
-sacct -j <JOBID>           # Job accounting info
+squeue -u <username>         # Check all jobs
+squeue -j <JOBID>            # Check specific job
+sbatch <script>              # Submit job
+scancel <JOBID>              # Cancel job
+sacct -j <JOBID>             # Job accounting info
 ```
 
 ## File Cleanup Policy

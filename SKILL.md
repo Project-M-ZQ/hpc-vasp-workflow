@@ -1,36 +1,56 @@
 ---
 name: hpc-vasp-workflow
-description: "BSCC ParaCloud HPC VASP calculation workflow via ASE. Complete pipeline: SSH connect, queue check, workdir creation, file staging, sbatch submission, job monitoring, and result collection. Use when user wants to submit VASP calculations (single-point, geometry optimization, DOS, Bader, frequency, MD, cell optimization) on the BSCC cluster, run structure optimizations, batch submit jobs, monitor SLURM jobs, or collect calculation results from the HPC server."
+description: "HPC VASP calculation workflow via ASE. Complete pipeline: SSH connect, queue check, workdir creation, file staging, sbatch submission, job monitoring, and result collection. Use when user wants to submit VASP calculations (single-point, geometry optimization, DOS, Bader, frequency, MD, cell optimization) on an HPC cluster, run structure optimizations, batch submit jobs, monitor SLURM jobs, or collect calculation results from the HPC server."
 ---
 
-# BSCC HPC VASP Workflow
+# HPC VASP Workflow
 
-Complete workflow for running ASE-driven VASP calculations on BSCC (Beijing Super Cloud Computing Center) ParaCloud cluster.
+Complete workflow for running ASE-driven VASP calculations on HPC clusters with SLURM.
+
+> Replace all `<YOUR_*>` placeholders in this document and referenced files with your own cluster settings.
 
 ## Connection
 
-SSH alias `bscc` is pre-configured in `~/.ssh/config`:
+Configure SSH alias in `~/.ssh/config`:
 
 ```bash
-ssh bscc
+Host mycluster
+    HostName <YOUR_CLUSTER_HOST>
+    User <YOUR_USERNAME>
+    Port <YOUR_PORT>
+    IdentityFile <YOUR_SSH_KEY_PATH>
 ```
 
-Private key: `~/.ssh/id_ecdsa`
-Server specs: `ln134.para.bscc`, home `/public1/home/scb0540`
+Then connect:
+
+```bash
+ssh mycluster
+```
 
 ## Reference Files
 
 - **Server config details**: See [references/config.md](references/config.md) for full paths, SLURM params, VASP environment
 - **ase_vasp API details**: See [references/ase_vasp_api.md](references/ase_vasp_api.md) for VaspCalc parameters
 
+## Prerequisites
+
+Before using this workflow, customize `assets/sub_ase_std.sh` and `assets/sub_ase_gam.sh` with your cluster's:
+- Partition name
+- Module paths
+- Conda environment name
+- VASP module
+- VASP_PP_PATH
+
+Then upload these scripts to your cluster's `<YOUR_SCRIPT_DIR>`.
+
 ## Workflow Steps
 
-Execute these steps in order via `ssh bscc "<command>"` for each remote operation.
+Execute these steps in order via `ssh <alias> "<command>"` for each remote operation.
 
 ### Step 1: Check Current Queue
 
 ```bash
-ssh bscc "squeue -u scb0540"
+ssh <alias> "squeue -u $(whoami)"
 ```
 
 Report: total running jobs, partition, job names, running times.
@@ -43,17 +63,17 @@ Create work directory and stage files:
 
 ```bash
 # Create work directory
-ssh bscc "mkdir -p /public1/home/scb0540/<work_dir>"
+ssh <alias> "mkdir -p <YOUR_WORK_BASE>/<work_dir>"
 
 # Copy structure file
-ssh bscc "cp <source.vasp> /public1/home/scb0540/<work_dir>/"
+ssh <alias> "cp <source.vasp> <YOUR_WORK_BASE>/<work_dir>/"
 
 # Copy submission script (choose std or gam based on K-points)
-ssh bscc "cp /public1/home/scb0540/script/ase/sub_ase_std.sh /public1/home/scb0540/<work_dir>/"
-ssh bscc "cp /public1/home/scb0540/script/ase/sub_ase_gam.sh /public1/home/scb0540/<work_dir>/"
+ssh <alias> "cp <YOUR_SCRIPT_DIR>/sub_ase_std.sh <YOUR_WORK_BASE>/<work_dir>/"
+ssh <alias> "cp <YOUR_SCRIPT_DIR>/sub_ase_gam.sh <YOUR_WORK_BASE>/<work_dir>/"
 
 # Copy Python runner script
-ssh bscc "cp /public1/home/scb0540/script/ase/ase_gopt.py /public1/home/scb0540/<work_dir>/"
+ssh <alias> "cp <YOUR_SCRIPT_DIR>/ase_gopt.py <YOUR_WORK_BASE>/<work_dir>/"
 ```
 
 **Submission script selection:**
@@ -68,7 +88,7 @@ ssh bscc "cp /public1/home/scb0540/script/ase/ase_gopt.py /public1/home/scb0540/
 
 1. Read the user's requested changes
 2. Generate a customized version of `ase_gopt.py` with those parameters
-3. Write it to the server work directory via `ssh bscc "cat > ... << 'EOF' ... EOF"`
+3. Write it to the server work directory via `ssh <alias> "cat > ... << 'EOF' ... EOF"`
 
 Key parameters the user may want to customize:
 - `job_type`: `single_point`, `geometry_opt`, `cell_opt`, `cell_opt_7`, `dos`, `bader`, `freq`, `md`
@@ -93,19 +113,19 @@ Key parameters the user may want to customize:
 Ensure the Python filename in `sub_ase_*.sh` matches the actual script name:
 
 ```bash
-ssh bscc "grep 'python' /public1/home/scb0540/<work_dir>/sub_ase_std.sh"
+ssh <alias> "grep 'python' <YOUR_WORK_BASE>/<work_dir>/sub_ase_std.sh"
 ```
 
 If mismatch, update with sed:
 
 ```bash
-ssh bscc "sed -i 's/python .*/python ase_gopt.py/' /public1/home/scb0540/<work_dir>/sub_ase_std.sh"
+ssh <alias> "sed -i 's/python .*/python ase_gopt.py/' <YOUR_WORK_BASE>/<work_dir>/sub_ase_std.sh"
 ```
 
 ### Step 5: Submit Job
 
 ```bash
-ssh bscc "cd /public1/home/scb0540/<work_dir> && sbatch sub_ase_std.sh"
+ssh <alias> "cd <YOUR_WORK_BASE>/<work_dir> && sbatch sub_ase_std.sh"
 ```
 
 Capture the returned JOBID.
@@ -114,10 +134,10 @@ Capture the returned JOBID.
 
 ```bash
 # Check specific job
-ssh bscc "squeue -j <JOBID>"
+ssh <alias> "squeue -j <JOBID>"
 
 # Check all user jobs
-ssh bscc "squeue -u scb0540"
+ssh <alias> "squeue -u $(whoami)"
 ```
 
 Report status to user: PENDING (PD) or RUNNING (R).
@@ -128,13 +148,13 @@ When job completes (disappears from `squeue`):
 
 ```bash
 # Check if done marker exists
-ssh bscc "ls /public1/home/scb0540/<work_dir>/done"
+ssh <alias> "ls <YOUR_WORK_BASE>/<work_dir>/done"
 
 # List all result files
-ssh bscc "ls -la /public1/home/scb0540/<work_dir>/"
+ssh <alias> "ls -la <YOUR_WORK_BASE>/<work_dir>/"
 
 # Read vasprun.xml for final energy (if needed)
-ssh bscc "grep '<i name=\"e_fr_energy\">' /public1/home/scb0540/<work_dir>/vasprun.xml | tail -1"
+ssh <alias> "grep '<i name=\"e_fr_energy\">' <YOUR_WORK_BASE>/<work_dir>/vasprun.xml | tail -1"
 ```
 
 **CRITICAL — File Cleanup Policy (see below)**: DO NOT delete any files by default. Only clean up when user explicitly asks.
@@ -143,7 +163,7 @@ ssh bscc "grep '<i name=\"e_fr_energy\">' /public1/home/scb0540/<work_dir>/vaspr
 
 If job fails:
 ```bash
-ssh bscc "cat /public1/home/scb0540/<work_dir>/slurm-<JOBID>.out | tail -50"
+ssh <alias> "cat <YOUR_WORK_BASE>/<work_dir>/slurm-<JOBID>.out | tail -50"
 ```
 
 Common issues:
@@ -165,6 +185,6 @@ Common issues:
 **When cleaning up, follow the user's instructions precisely**:
 - If the user says "删除多余文件", ask which files they consider "unnecessary" before deleting — do NOT assume. Typical candidates: `DOSCAR`, `EIGENVAL`, `IBZKPT`, `POTCAR`, `XDATCAR`, `OUTCAR`, `PCDAT`, `WAVECAR`, `CHGCAR`
 - If the user specifies a list (e.g., "删掉 WAVECAR 和 CHGCAR"), delete only those files
-- Always execute cleanup via `ssh bscc "rm /public1/home/scb0540/<work_dir>/<filename>"` one file at a time, or with explicit file list
+- Always execute cleanup via `ssh <alias> "rm <YOUR_WORK_BASE>/<work_dir>/<filename>"` one file at a time, or with explicit file list
 
 **Note**: The `ase_gopt.py` template contains built-in cleanup code that deletes files. This should be kept as-is — the cleanup only triggers if the user explicitly asks you to insert or enable that code in the generated Python script. By default, write the Python script with the cleanup block present but it will only affect files that exist (it uses `os.path.exists` checks). The key principle: the user's explicit cleanup instructions always take priority over any automated behavior.

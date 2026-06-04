@@ -1,11 +1,11 @@
 #!/bin/bash
 #SBATCH -J ase_calc
-#SBATCH -p amd_256
+#SBATCH -p <YOUR_PARTITION>
 #SBATCH -N 1
 #SBATCH -n 64
-source /public1/soft/modules/module.sh
-source /public1/soft/other/module.sh
-source activate dpgen
-module load vasp/5.4.4-intel17-aocl-opt-sol-nbo-vtst
+source <YOUR_MODULES_PATH>/module.sh
+source <YOUR_MODULES_PATH>/other/module.sh
+source activate <YOUR_CONDA_ENV>
+module load <YOUR_VASP_MODULE>
 export VASP_COMMAND="mpirun -np 64 vasp_std"
-export VASP_PP_PATH="/public1/home/scb0540/bin"
+export VASP_PP_PATH="<YOUR_VASP_PP_PATH>"
